@@ -5,8 +5,8 @@ if not (ns and ns.app) then return end
 -- value and shows why under the stepper. The hub is closed in combat; a change made from elsewhere then lays out after it.
 local Wheel = ns.Wheel
 local LIMITS = Wheel.LIMITS
-local HINT = "Changes apply now; in combat they apply after combat."
-local SYNC_TEXT = "Copy the spells on your action bars to the Spellwheel? They replace the spells in the same places on the wheel. Empty bar slots change nothing."
+local HINT = ns.L("Changes apply now; in combat they apply after combat.")
+local SYNC_TEXT = ns.L("Copy the spells on your action bars to the Spellwheel? They replace the spells in the same places on the wheel. Empty bar slots change nothing.")
 
 local register
 
@@ -34,72 +34,72 @@ end
 -- Combat can start while the dialog is open, so the sync may still refuse.
 local function sync()
 	local ok, why = Wheel.SyncBars()
-	ns.Print(ok and "Spellwheel synced from your action bars" or why)
+	ns.Print(ok and ns.L("Spellwheel synced from your action bars") or why)
 end
 
 local function onGrid() return ns.GridEdit ~= nil and ns.Grid.On() end
 
-local function switch(ui) ui.Toggle("wheel", "Action bars", { desc = "The spellwheel or the grid. Also in the quick menu." }) end
+local function switch(ui) ui.Toggle("wheel", ns.L("Action bars"), { desc = ns.L("The spellwheel or the grid. Also in the quick menu.") }) end
 
 -- What the grid shares with the wheel; the rest of this page shapes the wheel only.
 local function buildGrid(ui)
-	ui.Section("Button grid")
+	ui.Section(ns.L("Button grid"))
 	switch(ui)
-	ui.Button("Assign spells", function() ns.Book.Open() end)
-	ui.Info("Tap a grid button, then a spell", nil, { desc = "Tap the same button again to cancel." })
-	ui.Button("Edit Mode", function() ns.EditMode.Enter() end)
-	ui.Toggle("wheelHoldMove", "Hold to move spells", { desc = "Hold for the tooltip, then drag. Turn off for drags up or down." })
-	ui.Toggle("lockButtons", "Lock spell and quick buttons", { desc = "Blocks moving actions even after a hold. Shift overrides the lock." })
+	ui.Button(ns.L("Assign spells"), function() ns.Book.Open() end)
+	ui.Info(ns.L("Tap a grid button, then a spell"), nil, { desc = ns.L("Tap the same button again to cancel.") })
+	ui.Button(ns.L("Edit Mode"), function() ns.EditMode.Enter() end)
+	ui.Toggle("wheelHoldMove", ns.L("Hold to move spells"), { desc = ns.L("Hold for the tooltip, then drag. Turn off for drags up or down.") })
+	ui.Toggle("lockButtons", ns.L("Lock spell and quick buttons"), { desc = ns.L("Blocks moving actions even after a hold. Shift overrides the lock.") })
 end
 
 local function build(_, ui)
 	if onGrid() then return buildGrid(ui) end
 
-	ui.Section("Spellwheel")
+	ui.Section(ns.L("Spellwheel"))
 	switch(ui)
-	ui.Button("Assign spells", function() ns.Book.Open() end, { parent = "wheel" })
-	ui.Info("Tap a wheel slot, then a spell", nil, { desc = "Tap the same slot again to cancel." })
-	ui.Button("Undo last wheel change", function() Wheel.Undo() ns.Hub.Refresh() end,
+	ui.Button(ns.L("Assign spells"), function() ns.Book.Open() end, { parent = "wheel" })
+	ui.Info(ns.L("Tap a wheel slot, then a spell"), nil, { desc = ns.L("Tap the same slot again to cancel.") })
+	ui.Button(ns.L("Undo last wheel change"), function() Wheel.Undo() ns.Hub.Refresh() end,
 		{ disabled = function() if not Wheel.CanUndo() then return "" end end })
-	stepper(ui, "scale", "Cluster scale", { unit = "%", fmt = "%.0f" }, 100)
-	ui.Button("Sync from Action Bars", function() ns.Confirm(SYNC_TEXT, sync, "Sync", CANCEL) end)
+	stepper(ui, "scale", ns.L("Cluster scale"), { unit = "%", fmt = "%.0f" }, 100)
+	ui.Button(ns.L("Sync from Action Bars"), function() ns.Confirm(SYNC_TEXT, sync, ns.L("Sync"), CANCEL) end)
 
-	ui.Section("Buttons")
-	stepper(ui, "mainSize", "Main button size", { unit = " dp" })
-	ui.Toggle("linkSlots", "Same size for both rows", { get = function() return Wheel.GetGeo().linkSlots end, set = setLink })
+	ui.Section(ns.L("Buttons"))
+	stepper(ui, "mainSize", ns.L("Main button size"), { unit = " dp" })
+	ui.Toggle("linkSlots", ns.L("Same size for both rows"), { get = function() return Wheel.GetGeo().linkSlots end, set = setLink })
 	if Wheel.GetGeo().linkSlots then
-		dp(ui, "innerSlot", "Spell button size")
+		dp(ui, "innerSlot", ns.L("Spell button size"))
 	else
-		dp(ui, "innerSlot", "Inner row size")
-		dp(ui, "outerSlot", "Outer row size")
+		dp(ui, "innerSlot", ns.L("Inner row size"))
+		dp(ui, "outerSlot", ns.L("Outer row size"))
 	end
-	stepper(ui, "innerN", "Inner row buttons", {})
-	stepper(ui, "outerN", "Outer row buttons", { desc = "0 turns the row off" })
-	ui.Toggle("wheelHoldMove", "Hold to move wheel spells", { desc = "Hold for the tooltip, then drag. Turn off for outward drags." })
-	ui.Toggle("lockButtons", "Lock wheel and quick buttons", { desc = "Blocks moving actions even after a hold. Shift overrides the lock." })
+	stepper(ui, "innerN", ns.L("Inner row buttons"), {})
+	stepper(ui, "outerN", ns.L("Outer row buttons"), { desc = ns.L("0 turns the row off") })
+	ui.Toggle("wheelHoldMove", ns.L("Hold to move wheel spells"), { desc = ns.L("Hold for the tooltip, then drag. Turn off for outward drags.") })
+	ui.Toggle("lockButtons", ns.L("Lock wheel and quick buttons"), { desc = ns.L("Blocks moving actions even after a hold. Shift overrides the lock.") })
 
-	ui.Section("Shape")
-	dp(ui, "innerGap", "Main to inner row", "Gap, edge to edge")
-	dp(ui, "rowGap", "Between rows", "Gap, edge to edge")
-	stepper(ui, "arcStart", "Arc start", { unit = "°" })
-	stepper(ui, "arcSpan", "Arc span", { unit = "°" })
-	stepper(ui, "pages", "Pages", { desc = "Swipe the wheel to turn them" })
+	ui.Section(ns.L("Shape"))
+	dp(ui, "innerGap", ns.L("Main to inner row"), ns.L("Gap, edge to edge"))
+	dp(ui, "rowGap", ns.L("Between rows"), ns.L("Gap, edge to edge"))
+	stepper(ui, "arcStart", ns.L("Arc start"), { unit = "°" })
+	stepper(ui, "arcSpan", ns.L("Arc span"), { unit = "°" })
+	stepper(ui, "pages", ns.L("Pages"), { desc = ns.L("Swipe the wheel to turn them") })
 
-	ui.Section("Display")
-	ui.Toggle("wheelFold", "Hide inner row with no target")
-	ui.Toggle("wheelRow3Hide", "Hide outer row with no target")
-	ui.Toggle("wheelEmptyFade", "Show empty slots faintly")
-	ui.Toggle("wheelShadow", "Background shadow", { desc = "Helps the buttons read on bright ground" })
+	ui.Section(ns.L("Display"))
+	ui.Toggle("wheelFold", ns.L("Hide inner row with no target"))
+	ui.Toggle("wheelRow3Hide", ns.L("Hide outer row with no target"))
+	ui.Toggle("wheelEmptyFade", ns.L("Show empty slots faintly"))
+	ui.Toggle("wheelShadow", ns.L("Background shadow"), { desc = ns.L("Helps the buttons read on bright ground") })
 
-	ui.Button("Reset wheel", function()
+	ui.Button(ns.L("Reset wheel"), function()
 		Wheel.ResetGeo()
 		register()
 	end)
 end
 
-local SPEC = { title = "Spellwheel", icon = "Interface\\AddOns\\ForeverGo\\Art\\tab_wheel", order = 20, hint = HINT, build = build }
+local SPEC = { title = ns.L("Spellwheel"), icon = "Interface\\AddOns\\ForeverGo\\Art\\tab_wheel", order = 20, hint = HINT, build = build }
 register = function()
-	SPEC.title = onGrid() and "Button grid" or "Spellwheel"
+	SPEC.title = onGrid() and ns.L("Button grid") or ns.L("Spellwheel")
 	ns.Hub.AddPage("wheel", SPEC)
 end
 register()

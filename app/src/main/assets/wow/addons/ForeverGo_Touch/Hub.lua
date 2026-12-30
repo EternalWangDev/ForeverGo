@@ -44,8 +44,8 @@ local HUB_SCALE = 0.8
 local BODY_W, TOP, INSET, PAD, ROW, GAP, BTN, CHECK, SECTION, LABEL_H = 465, 60, 8, 8, 44, 4, 40, 30, 40, 18
 local ROW_W = BODY_W - 2 * (INSET + PAD)
 local SLOP, BAR, MIN_THUMB, RESUME_SECONDS = 8, 4, 24, 10
-local APP_NOTE = "Change in the ForeverGo app"
-local DEFAULT_HINT = "Tap a row to change it. Changes apply now."
+local APP_NOTE = ns.L("Change in the ForeverGo app")
+local DEFAULT_HINT = ns.L("Tap a row to change it. Changes apply now.")
 
 local PLACEHOLDERS = {
 	{ "layout", "Layout" }, { "wheel", "Spellwheel" }, { "buttons", "Buttons" }, { "windows", "Windows/HUD" },
@@ -138,7 +138,7 @@ local function info(page, label, valueFn, opts)
 	return row
 end
 
-local function onOff(v) return v and "On" or "Off" end
+local function onOff(v) return v and ns.L("On") or ns.L("Off") end
 
 local function readOnly(page, key, label, show)
 	return info(page, label, function() return show(ns.Get(key)) end, { desc = APP_NOTE })
@@ -294,7 +294,7 @@ local function choice(page, key, label, ids, names, opts)
 			row.refresh()
 		end)
 		if opts.new == id then
-			button.mark = font(button, "GameFontGreenSmall", "New")
+			button.mark = font(button, "GameFontGreenSmall", ns.L("New"))
 			button.mark:SetPoint("RIGHT", -10, 0)
 		end
 		row.buttons[i] = button
@@ -579,7 +579,7 @@ function Hub.IsOpen() return not not (hub and hub:IsShown()) end
 
 function Hub.Open(id)
 	if InCombatLockdown() then
-		ns.Print("Settings open out of combat")
+		ns.Print(ns.L("Settings open out of combat"))
 		return false
 	end
 	if not ns.db then return false end
@@ -611,7 +611,7 @@ function Hub.Refresh()
 end
 
 for i, p in ipairs(PLACEHOLDERS) do
-	Hub.AddPage(p[1], { title = p[2], order = i * 10, build = function(_, ui) ui.Info("This page comes in a later ForeverGo update.") end })
+	Hub.AddPage(p[1], { title = p[2], order = i * 10, build = function(_, ui) ui.Info(ns.L("This page comes in a later ForeverGo update.")) end })
 end
 
 -- Confirm --------------------------------------------------------------------------------------------------------------
@@ -677,7 +677,7 @@ local function showOffer()
 		offer:SetFrameStrata("DIALOG")
 		offer:SetFrameLevel(150)
 		offer:SetSize(240, BTN)
-		offer:SetText("Resume ForeverGo settings")
+		offer:SetText(ns.L("Resume ForeverGo settings"))
 		offer:SetScript("OnClick", function(self)
 			self:Hide()
 			Hub.Open(self.page)
@@ -708,7 +708,7 @@ end)
 ns.Listen("PLAYER_REGEN_ENABLED", function()
 	if not resume then return end
 
-	ns.Print("Resume settings: /ftui")
+	ns.Print(ns.L("Resume settings: /ftui"))
 	showOffer()
 end)
 

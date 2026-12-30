@@ -114,4 +114,4 @@ local function build(page, ui)
 	if NEWS[1] then ns.db.whatsNewSeen = NEWS[1].version end
 end
 
-ns.Hub.AddPage("whatsnew", { title = "What's new", icon = "Interface\\AddOns\\ForeverGo\\Art\\tab_whatsnew", order = 80, hint = "Changes in recent ForeverGo versions.", badge = WhatsNew.IsNew, build = build })
+ns.Hub.AddPage("whatsnew", { title = ns.L("What's new"), icon = "Interface\\AddOns\\ForeverGo\\Art\\tab_whatsnew", order = 80, hint = ns.L("Changes in recent ForeverGo versions."), badge = WhatsNew.IsNew, build = build })
