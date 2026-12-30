@@ -26,8 +26,9 @@ class BgsClient internal constructor(
     private val transport: BgsTransport,
     private val platform: String = "Wn64",
     private val nanoTime: () -> Long = System::nanoTime,
+    private val signInDomain: String = GLOBAL_DOMAIN,
 ) : Closeable {
-    constructor(host: String, platform: String = "Wn64") : this(TlsBgsTransport(host), platform)
+    constructor(host: String, platform: String = "Wn64") : this(TlsBgsTransport(host), platform, signInDomain = signInDomain(host))
 
     private enum class State { NEW, CONNECTED, CHALLENGE, AUTHENTICATED, FINISHED, CLOSED }
     @Volatile private var state = State.NEW
@@ -76,7 +77,7 @@ class BgsClient internal constructor(
                     val raw = packet.body.bytes(3) ?: protocolError()
                     if (raw.size > 8192) protocolError()
                     val url = raw.toString(Charsets.UTF_8)
-                    if (!isTrustedSignInUrl(url)) throw BgsException("Battle.net returned an unsupported sign-in address.", messageRes = R.string.fw_browser_login_bad_address)
+                    if (!isTrustedSignInUrl(url, signInDomain)) throw BgsException("Battle.net returned an unsupported sign-in address.", messageRes = R.string.fw_browser_login_bad_address)
                     state = State.CHALLENGE
                     return@safe url
                 }
@@ -259,12 +260,17 @@ class BgsClient internal constructor(
         internal const val WOW_TITLE = 0x576f57L
         private const val MAX_NOTIFICATIONS = 4096
 
-        fun isTrustedSignInUrl(url: String): Boolean = try {
+        private const val GLOBAL_DOMAIN = "battle.net"
+        private const val CHINA_DOMAIN = "battlenet.com.cn"
+
+        /** Only China's login server may hand out a sign-in page on China's domain, and only that one. */
+        internal fun signInDomain(host: String) = if (host.endsWith(".$CHINA_DOMAIN")) CHINA_DOMAIN else GLOBAL_DOMAIN
+
+        fun isTrustedSignInUrl(url: String, domain: String = GLOBAL_DOMAIN): Boolean = try {
             val parsed = URI(url)
             val host = parsed.host?.lowercase(Locale.ROOT)
             parsed.scheme == "https" && parsed.rawUserInfo == null && parsed.port in listOf(-1, 443) &&
-                // Global regions return *.battle.net; China returns account.battlenet.com.cn.
-                host != null && listOf("battle.net", "battlenet.com.cn").any { host == it || host.endsWith(".$it") } &&
+                host != null && (host == domain || host.endsWith(".$domain")) &&
                 parsed.rawFragment == null
         } catch (_: Exception) {
             false
