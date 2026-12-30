@@ -86,6 +86,7 @@ internal fun BattleNetWebDialog(
     var page by remember(url) { mutableStateOf(url) }
     var sentBack by remember(url) { mutableStateOf(false) }
     val details = remember(url) { SignInLog(write = BattleNetBrowserLogin::detail) }
+    val china = remember(url) { BrowserAuthUrl.isChinaLogin(url) }
     val webView = remember(url) {
         var restarted = false
         // shouldInterceptRequest runs off the main thread; the other two stay on the thread that owns this WebView.
@@ -142,7 +143,7 @@ internal fun BattleNetWebDialog(
                     if (takeTicket(view, address)) return true
                     // WebView reports about:blank as a page start while it sets up; that isn't a navigation away.
                     if (address == "about:blank") return true
-                    if (!BrowserAuthUrl.isNavigationUrl(address)) {
+                    if (!BrowserAuthUrl.isNavigationUrl(address, china)) {
                         BattleNetBrowserLogin.note("sign-in page refused ${BrowserAuthUrl.describe(address)}")
                         fail(view, context.getString(R.string.fw_browser_login_bad_redirect))
                         return true
@@ -196,7 +197,7 @@ internal fun BattleNetWebDialog(
                     ) {
                         authenticatorSent.set(true)
                     }
-                    if (request.isForMainFrame && !BrowserAuthUrl.isNavigationUrl(request.url.toString())) {
+                    if (request.isForMainFrame && !BrowserAuthUrl.isNavigationUrl(request.url.toString(), china)) {
                         // No network request is made to the localhost callback or another unapproved origin.
                         return WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
                     }

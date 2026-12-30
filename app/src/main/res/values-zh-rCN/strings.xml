@@ -542,6 +542,7 @@
     <string name="fw_region_eu">欧洲</string>
     <string name="fw_region_kr">韩国</string>
     <string name="fw_region_tw">台湾</string>
+    <string name="fw_region_cn">国服</string>
     <string name="fw_account_name">账号名称</string>
     <string name="fw_add_addon">添加插件</string>
     <string name="fw_reload">重新加载</string>

@@ -317,7 +317,7 @@ class LauncherController(
         if (region != GameRegions.chosen) return
         versionStatus = status
         canConvertToLaunch = product == WowProduct.BETA &&
-            withContext(Dispatchers.IO) { runCatching { WowClientDownloader.isProductLive(WowProduct.FOREVER) }.getOrDefault(false) }
+            withContext(Dispatchers.IO) { runCatching { WowClientDownloader.isProductLive(WowProduct.FOREVER, region?.code ?: "us") }.getOrDefault(false) }
         isCheckingVersion = false
         versionChecked = true
     }
@@ -443,6 +443,36 @@ class LauncherController(
                 val screenSize = fitScreenSizeToWindow(context, gpu.screenSize)
                 val (containerId, setup) = withContext(Dispatchers.IO) {
                     launchPreparationLock.withLock {
+                        val branch = app.gamenative.wow.product.BuildInfo.read(gameRoot)?.active(product)?.get("Branch")
+                        val region = GameRegions.effective(branch).code
+                        if (product == WowProduct.FOREVER && (region == "cn" || branch.equals("cn", true))) {
+                            val arch = "arm64"
+                            val exe = product.armExe
+                            fun verified(): Boolean {
+                                val row = app.gamenative.wow.product.BuildInfo.read(gameRoot)?.active(product) ?: return false
+                                if (!row["Branch"].equals(region, true) || !row["Tags"].orEmpty().contains("Windows $arch")) return false
+                                if (region != "cn") return true
+                                val file = File(gameRoot, product.flavorDir).listFiles()?.firstOrNull { it.name.equals(exe, true) } ?: return false
+                                val marker = File(gameRoot, ".fg-cn-client")
+                                if (!marker.isFile || marker.length() > 256) return false
+                                val digest = app.gamenative.wow.tact.md5Hex(file) ?: return false
+                                return marker.readText() == listOf(arch, row["Build Key"], digest).joinToString("|")
+                            }
+                            if (!verified()) {
+                                val req = InstallRequest(gameRoot, product, installLocale(gameRoot, product), region = region, arch = arch)
+                                GameInstaller().run(req) { progress ->
+                                    preparationJob.ensureActive()
+                                    scope.launch(Dispatchers.Main) {
+                                        if (preparationJob.isActive) {
+                                            val label = "Syncing ARM64 client ($region)"
+                                            statusText = label
+                                            onPreparation(label, progress.fraction ?: -1f)
+                                        }
+                                    }
+                                }
+                            }
+                            check(verified()) { "ARM64 client verification failed" }
+                        }
                         val id = prepareLaunch(context, gameRoot, product, gpu, screenSize) { message, fraction ->
                             preparationJob.ensureActive()
                             scope.launch(Dispatchers.Main) {

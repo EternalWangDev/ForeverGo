@@ -38,7 +38,7 @@ data class InstallRequest(
     val product: WowProduct,
     val locale: String = "enUS",
     val arch: String = "arm64",
-    val region: String = "us",
+    val region: String = GameRegions.chosen?.code ?: "us",
     /** Download every file the game would otherwise stream, into its own storage, instead of installing. */
     val full: Boolean = false,
 )
@@ -135,11 +135,14 @@ class GameInstaller(
 ) {
     suspend fun plan(request: InstallRequest): InstallPlan = withContext(Dispatchers.IO) {
         val req = request.keepingInstallRegion()
-        val versions = Psv.parse(fetchText("$patchBase/${req.product.code}/versions"))
+        // China runs its own version service under battlenet.com.cn.
+        val base = if (req.region.equals("cn", ignoreCase = true)) "https://cn.version.battlenet.com.cn/v2/products" else patchBase
+        val versions = Psv.parse(fetchText("$base/${req.product.code}/versions"))
         val row = WowClientDownloader.regionRow(versions, "Region", req.region)
             ?: throw IOException("Blizzard's patch service has no build for ${req.product.code}")
-        val cdns = Psv.parse(fetchText("$patchBase/${req.product.code}/cdns"))
+        val cdns = Psv.parse(fetchText("$base/${req.product.code}/cdns"))
         val cdnRow = WowClientDownloader.regionRow(cdns, "Name", req.region) ?: throw IOException("No CDN listed")
+        WowClientDownloader.validateHosts(req.region, cdnRow["Hosts"])
         val cdn = Cdn(cdnRow.getValue("Hosts").split(" ").filter { it.isNotBlank() }, cdnRow.getValue("Path"), http, cdnScheme)
 
         val buildConfigKey = row.getValue("BuildConfig")
@@ -164,6 +167,12 @@ class GameInstaller(
 
         val installEkey = buildConfig.getValue("install").getOrElse(1) { throw IOException("Build config has no install manifest key") }
         val wanted = req.selectFiles(Blte.decode(cdn.require("data", installEkey)))
+        if (req.product == WowProduct.FOREVER && req.region.equals("cn", true)) {
+            val expected = if (req.arch == "arm64") req.product.armExe else req.product.x64Exe
+            val binary = wanted.singleOrNull { it.relativePath.equals(expected, true) }
+            if (binary == null || !binary.tags.containsAll(setOf("CN", req.arch, "Windows")))
+                throw IOException("Missing Windows client for CN and ${req.arch}")
+        }
         val paths = CaseFolder()
         val ekeys = EncodingLookup(cdn, buildConfig.getValue("encoding")[1]).find(wanted.map { it.ckey }.toSet())
         for (entry in wanted) {
@@ -217,7 +226,7 @@ class GameInstaller(
             for (item in p.items) {
                 ensureActive()
                 val dest = File(req.root, item.dest)
-                val fresh = item.id in done && dest.isFile
+                val fresh = item.ckey == null && item.id in done && dest.isFile
                 if (!fresh && !isValid(item, dest)) {
                     current = item
                     itemFetched = 0
@@ -242,6 +251,12 @@ class GameInstaller(
         val flavor = File(req.root, req.product.flavorDir).apply { mkdirs() }
         File(flavor, ".flavor.info").writeText("Product Flavor!STRING:0\n${req.product.code}\n")
         writeBuildInfo(req, p)
+        if (req.product == WowProduct.FOREVER && req.region.equals("cn", true)) {
+            val exe = if (req.arch == "arm64") req.product.armExe else req.product.x64Exe
+            val entry = p.items.single { it.dest.equals(req.product.flavorDir + "/" + exe, true) }
+            if (md5Hex(File(req.root, entry.dest)) != entry.ckey) throw IOException("CN executable checksum mismatch")
+            File(req.root, ".fg-cn-client").writeText(listOf(req.arch, p.buildConfig, entry.ckey).joinToString("|"))
+        }
         stateFile.delete()
         onProgress(InstallProgress(InstallProgress.Phase.DONE, doneBytes, p.totalBytes, null, fetched))
     }
@@ -271,8 +286,7 @@ class GameInstaller(
                 throw IOException("Checksum mismatch for ${item.dest}")
             }
         }
-        dest.delete()
-        if (!temp.renameTo(dest)) throw IOException("Couldn't write ${dest.path}")
+        replaceVerified(temp, dest)
     }
 
     /**
@@ -297,6 +311,15 @@ class GameInstaller(
         fun read(ekey: String): ByteArray? {
             val (archive, offset, size) = locations[ekey] ?: return null
             return plan.cdn.fetch("data", archive, offset until offset + size)
+        }
+    }
+
+    private fun replaceVerified(temp: File, dest: File) {
+        // A failed rename must not destroy the previous working copy.
+        try {
+            java.nio.file.Files.move(temp.toPath(), dest.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+            java.nio.file.Files.move(temp.toPath(), dest.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
         }
     }
 
@@ -330,22 +353,30 @@ class GameInstaller(
         }
         val temp = File(req.root, "${BuildInfo.FILE_NAME}.tmp")
         temp.writeText(info.serialize())
-        if (!temp.renameTo(File(req.root, BuildInfo.FILE_NAME))) throw IOException("Couldn't write ${BuildInfo.FILE_NAME}")
+        replaceVerified(temp, File(req.root, BuildInfo.FILE_NAME))
     }
 
-    /** Branch and Tags for [row] moved to [req]'s region and language; empty when it's already on both. */
+    /** Branch and Tags for [row] moved to [req]'s region, language and client architecture; empty when all match. */
     private fun movedRegion(row: Map<String, String>?, req: InstallRequest): Map<String, String> {
         val branch = row?.get("Branch").orEmpty()
         val oldTags = row?.get("Tags")?.takeIf { it.isNotBlank() }
         val regionMoved = req.region.isNotBlank() && !branch.equals(req.region, ignoreCase = true)
         val localeMoved = oldTags != null && localeTags(oldTags, req.locale) != oldTags
-        if (!regionMoved && !localeMoved) return emptyMap()
-        val tags = oldTags?.let { localeTags(if (regionMoved) regionTags(it, req.region) else it, req.locale) } ?: tags(req)
-        return if (regionMoved) mapOf("Branch" to req.region, "Tags" to tags) else mapOf("Tags" to tags)
+        // Update the platform tag even for same-version architecture switches.
+        val platformMoved = oldTags != null && platformTags(oldTags, req.arch) != oldTags
+        if (!regionMoved && !localeMoved && !platformMoved) return emptyMap()
+        val tags = oldTags?.let { old ->
+            val moved = if (regionMoved) regionTags(old, req.region) else old
+            localeTags(platformTags(moved, req.arch), req.locale)
+        } ?: tags(req)
+        return buildMap {
+            if (regionMoved) put("Branch", req.region)
+            put("Tags", tags)
+        }
     }
 
     private fun tags(req: InstallRequest): String {
-        val base = "Windows ${req.arch} ${req.region.uppercase()}? acct-${req.region.uppercase()}A? geoip-${req.region.uppercase()}? ${req.locale}"
+        val base = "Windows ${req.arch} ${req.region.uppercase()}? acct-${req.region.uppercase()}A? geoip-${req.region.uppercase()}? ${req.locale}".replace("acct-CNA?", "acct-CHN?")
         return "$base speech?:$base text?"
     }
 
@@ -361,7 +392,7 @@ class GameInstaller(
     private fun writeState(file: File, done: Set<String>) {
         val temp = File(file.parentFile, "${file.name}.tmp")
         temp.writeText(json.encodeToString(done.toList()))
-        temp.renameTo(file)
+        replaceVerified(temp, file)
     }
 
     companion object {
@@ -379,9 +410,21 @@ class GameInstaller(
 
         // The region parts of Tags: "EU?", "acct-EUA?", "geoip-EU?".
         private val REGION_TAG = Regex("""(?<=^|[\s:-])[A-Z]{2}(?=A?\?)""")
+        private val ACCOUNT_CN_TAG = Regex("""acct-(?:CHN|CN|CNA)\?""")
 
         /** [tags] with every region part set to [region], everything else (platform, language) unchanged. */
-        internal fun regionTags(tags: String, region: String): String = tags.replace(REGION_TAG, region.uppercase())
+        internal fun regionTags(tags: String, region: String): String {
+            val replaced = tags.replace(REGION_TAG, region.uppercase())
+            // China's own client tags its account region acct-CHN?, not the acct-<region>A? the other regions use.
+            val account = if (region.equals("cn", ignoreCase = true)) "acct-CHN?" else "acct-${region.uppercase()}A?"
+            return replaced.replace(ACCOUNT_CN_TAG, account)
+        }
+
+        private val PLATFORM_TAG = Regex("""(?<=^|[\s:])Windows [A-Za-z0-9_]+(?=[\s:])""")
+
+        /** [tags] with the Windows platform part set to [arch] (`Windows arm64` / `Windows x86_64`). */
+        internal fun platformTags(tags: String, arch: String): String =
+            if (arch.isBlank()) tags else tags.replace(PLATFORM_TAG, "Windows $arch")
 
         private val LOCALE_TAG = Regex("""(?<=^|[\s:])[a-z]{2}[A-Z]{2}(?=[\s:]|$)""")
 
@@ -412,6 +455,7 @@ internal fun InstallRequest.keepingInstallRegion(): InstallRequest {
  */
 internal fun InstallRequest.selectFiles(manifest: ByteArray): List<InstallEntry> {
     val (entries, tagTypes) = InstallManifest.parseWithTagTypes(manifest)
+    if (region.equals("cn", true) && "CN" !in tagTypes) throw IOException("Missing CN tag in install manifest")
     val regionTag = region.uppercase().takeIf { it in tagTypes } ?: "US"
     return InstallManifest.select(entries, tagTypes, setOf("Windows", arch, locale, regionTag))
 }
