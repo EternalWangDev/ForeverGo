@@ -6,10 +6,10 @@ if not (ns and ns.app) then return end
 -- Bags and the target buttons can run a spell or macro instead of their own (Buttons.SetButtonAction). The app's keys are moved
 -- and sized in Edit Mode, the quick button grid on the Layout page. The hub is closed in combat; every change lands out of combat.
 local Buttons = ns.Buttons
-local HINT = "Tap a button to change it."
+local HINT = ns.L("Tap a button to change it.")
 local DOES = {
-	menu = "Opens the menu", stance = "Your stances and forms", pet = "Your pet's actions",
-	["key:JUMP"] = "Jump", ["key:MIC"] = "Voice chat",
+	menu = ns.L("Opens the menu"), stance = ns.L("Your stances and forms"), pet = ns.L("Your pet's actions"),
+	["key:JUMP"] = ns.L("Jump"), ["key:MIC"] = ns.L("Voice chat"),
 }
 
 local selected, register
@@ -33,11 +33,11 @@ end
 local function quickCount() return ns.char and ns.char.quick.n or 0 end
 
 local function actionName(entry)
-	if not entry then return "Empty" end
+	if not entry then return ns.L("Empty") end
 
 	local kind, id = entry.kind, entry.id
-	if kind == "spell" then return entry.name or "Spell" end
-	if kind == "item" then return GetItemInfo and GetItemInfo(id) or "Item" end
+	if kind == "spell" then return entry.name or ns.L("Spell") end
+	if kind == "item" then return GetItemInfo and GetItemInfo(id) or ns.L("Item") end
 
 	return tostring(id)
 end
@@ -65,44 +65,44 @@ local function card(ui, def)
 	local id = def.id
 	ui.Section(def.name)
 	if id:match("^key:") then
-		ui.Info("Does", function() return DOES[id] or "" end, { desc = "The app's key: move and size it on the Layout page" })
-		return ui.Button("Close", function() select(nil) end)
+		ui.Info(ns.L("Does"), function() return DOES[id] or "" end, { desc = ns.L("The app's key: move and size it on the Layout page") })
+		return ui.Button(ns.L("Close"), function() select(nil) end)
 	end
 
 	if not (onGrid() and ns.Grid.Has(id)) then
-		ui.Stepper("button:scale", "Size", {
+		ui.Stepper("button:scale", ns.L("Size"), {
 			min = def.minScale * 100, max = def.maxScale * 100, step = 5, unit = "%", fmt = "%.0f",
 			get = function() return (ns.Place(id).scale or 1) * 100 end, set = function(v) setPlace(id, "scale", v / 100) end,
 		})
-		ui.Toggle("button:visible", "Visible", {
+		ui.Toggle("button:visible", ns.L("Visible"), {
 			get = function() return ns.Place(id).visible ~= false end, set = function(v) setPlace(id, "visible", v) end,
-			disabled = id == "menu" and function() return "The way to this menu" end or nil,
+			disabled = id == "menu" and function() return ns.L("The way to this menu") end or nil,
 		})
 	end
 
 	local i = tonumber(id:match("^quick:(%d+)$"))
 	if i then
-		ui.Info("Action", function() return actionName(Buttons.QuickEntry(i)) end)
-		ui.Button("Change action", function() pick(def, placeQuick(i)) end)
-		ui.Button("Remove button", function()
+		ui.Info(ns.L("Action"), function() return actionName(Buttons.QuickEntry(i)) end)
+		ui.Button(ns.L("Change action"), function() pick(def, placeQuick(i)) end)
+		ui.Button(ns.L("Remove button"), function()
 			if ns.RemoveQuick(i) then select(nil) end
 		end)
 	elseif Buttons.Customizable(id) then
-		ui.Info("Action", function()
+		ui.Info(ns.L("Action"), function()
 			local cfg = Buttons.ButtonAction(id)
-			return cfg and cfg.name or "Its own"
+			return cfg and cfg.name or ns.L("Its own")
 		end)
-		ui.Button("Choose spell or macro", function()
+		ui.Button(ns.L("Choose spell or macro"), function()
 			pick(def, function(item)
 				local cfg = ns.Actions.Describe(item)
 				if cfg then Buttons.SetButtonAction(id, cfg) end
 			end)
 		end)
-		ui.Button("Use its own action", function() Buttons.SetButtonAction(id, nil) end, { disabled = function() return not Buttons.ButtonAction(id) and "" or nil end })
+		ui.Button(ns.L("Use its own action"), function() Buttons.SetButtonAction(id, nil) end, { disabled = function() return not Buttons.ButtonAction(id) and "" or nil end })
 	else
-		ui.Info("Does", function() return DOES[id] or "" end)
+		ui.Info(ns.L("Does"), function() return DOES[id] or "" end)
 	end
-	ui.Button("Close", function() select(nil) end)
+	ui.Button(ns.L("Close"), function() select(nil) end)
 end
 
 local function list(ui, kind)
@@ -113,8 +113,8 @@ local function list(ui, kind)
 end
 
 local function buildPet(ui)
-	ui.Section("Pet")
-	ui.Toggle("petCluster", "Pet ring")
+	ui.Section(ns.L("Pet"))
+	ui.Toggle("petCluster", ns.L("Pet ring"))
 	list(ui, "pet")
 end
 
@@ -123,20 +123,20 @@ local function build(_, ui)
 	local kind = def and cluster(selected, def)
 	if kind and not (onGrid() and kind == "quick") then card(ui, def) end
 
-	ui.Section(onGrid() and "Buttons" or "Spellwheel cluster")
+	ui.Section(onGrid() and ns.L("Buttons") or ns.L("Spellwheel cluster"))
 	list(ui, "wheel")
 	if onGrid() then
-		ui.Info("", nil, { desc = "Spells and quick buttons are added, sized and removed in Edit Mode." })
+		ui.Info("", nil, { desc = ns.L("Spells and quick buttons are added, sized and removed in Edit Mode.") })
 		return buildPet(ui)
 	end
 
-	ui.Section("Quick buttons")
-	ui.Toggle("quickButtons", "Quick buttons")
-	ui.Stepper("quickCount", "How many", {
+	ui.Section(ns.L("Quick buttons"))
+	ui.Toggle("quickButtons", ns.L("Quick buttons"))
+	ui.Stepper("quickCount", ns.L("How many"), {
 		min = 0, max = Buttons.MAX_QUICK, parent = "quickButtons", get = quickCount,
 		set = function(v)
 			local ok = v > quickCount() and ns.AddQuick() or v < quickCount() and ns.RemoveQuick(quickCount())
-			if not ok then return false, "Not now" end
+			if not ok then return false, ns.L("Not now") end
 
 			register()
 		end,
@@ -145,7 +145,7 @@ local function build(_, ui)
 	buildPet(ui)
 end
 
-local SPEC = { title = "Buttons", icon = "Interface\\AddOns\\ForeverGo\\Art\\tab_buttons", order = 30, hint = HINT, build = build }
+local SPEC = { title = ns.L("Buttons"), icon = "Interface\\AddOns\\ForeverGo\\Art\\tab_buttons", order = 30, hint = HINT, build = build }
 register = function() ns.Hub.AddPage("buttons", SPEC) end
 register()
 

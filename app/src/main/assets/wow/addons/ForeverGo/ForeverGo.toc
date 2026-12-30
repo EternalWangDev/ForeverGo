@@ -8,6 +8,7 @@
 
 Settings.lua
 Core.lua
+Locale.lua
 Debug.lua
 Control.lua
 ForeverGo.lua

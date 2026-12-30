@@ -1,5 +1,6 @@
 local ns = ForeverGoUI
 if not (ns and ns.app) then return end
+local translate = ns.L or function(text) return text end
 -- Quick buttons (real action buttons, per character), pet cluster, stance row, Menu and Bags buttons and the menu rail, and
 -- the Blizzard icons drawn under the Android Jump / Use keys. Every control is registered as an ns.Element (EditMode
 -- moves them); Menu, Bags, the stance row, Jump and the mic are linked to the wheel cluster (ns.Link). Every round button
@@ -204,7 +205,7 @@ local function registerQuick(i)
 	local def = quickDefs[i]
 	if not def then
 		def = {
-			id = quickId(i), name = "Quick button " .. i, frame = quick[i], removable = true, minScale = 0.6, maxScale = 1.4,
+			id = quickId(i), name = translate("Quick button ") .. i, frame = quick[i], removable = true, minScale = 0.6, maxScale = 1.4,
 			default = api.quickDefault(i), apply = function(place) applyQuick(i, place) end,
 		}
 		quickDefs[i] = def
@@ -508,7 +509,7 @@ local function applyPet(place)
 end
 
 ns.Element({
-	id = "pet", name = "Pet", frame = petRoot, shape = true, minScale = 0.6, maxScale = 1.4, apply = applyPet,
+	id = "pet", name = translate("Pet"), frame = petRoot, shape = true, minScale = 0.6, maxScale = 1.4, apply = applyPet,
 	default = { point = "TOPRIGHT", x = 8, y = 120, scale = 1, visible = true },
 })
 
@@ -611,15 +612,15 @@ ns.Element({
 -- SocialsMicroButton is absent and QuickJoin is mainline-only; GuildMicroButton is the social button. The micro menu has no
 -- map button, so that one clicks ForeverGoToggleWorldMap (ToggleWorldMap), and Professions falls back to ForeverGoToggleProfessions.
 local PANELS = {
-	{ id = "character", frame = "Character", name = "Character", icon = [[Interface\Icons\INV_Misc_Head_Human_01]], names = { "CharacterMicroButton" } },
-	{ id = "spellbook", frame = "Spellbook", name = "Spellbook", icon = [[Interface\Icons\INV_Misc_Book_09]], names = { "SpellbookMicroButton", "PlayerSpellsMicroButton" } },
-	{ id = "professions", frame = "Professions", name = "Professions", icon = [[Interface\Icons\Trade_BlackSmithing]], names = { "ProfessionMicroButton", "ForeverGoToggleProfessions" } },
-	{ id = "talents", frame = "Talents", name = "Talents", icon = [[Interface\Icons\Ability_Marksmanship]], names = { "TalentMicroButton" } },
+	{ id = "character", frame = "Character", name = translate("Character"), icon = [[Interface\Icons\INV_Misc_Head_Human_01]], names = { "CharacterMicroButton" } },
+	{ id = "spellbook", frame = "Spellbook", name = translate("Spellbook"), icon = [[Interface\Icons\INV_Misc_Book_09]], names = { "SpellbookMicroButton", "PlayerSpellsMicroButton" } },
+	{ id = "professions", frame = "Professions", name = translate("Professions"), icon = [[Interface\Icons\Trade_BlackSmithing]], names = { "ProfessionMicroButton", "ForeverGoToggleProfessions" } },
+	{ id = "talents", frame = "Talents", name = translate("Talents"), icon = [[Interface\Icons\Ability_Marksmanship]], names = { "TalentMicroButton" } },
 	{ id = "map", frame = "Map", name = "Map", icon = [[Interface\Icons\INV_Misc_Map_01]], names = { "WorldMapMicroButton", "MiniMapWorldMapButton", "ForeverGoToggleWorldMap" } },
-	{ id = "quest", frame = "Quest", name = "Quest Log", icon = [[Interface\Icons\INV_Letter_15]], names = { "QuestLogMicroButton" } },
+	{ id = "quest", frame = "Quest", name = translate("Quest Log"), icon = [[Interface\Icons\INV_Letter_15]], names = { "QuestLogMicroButton" } },
 	{ id = "social", frame = "Social", name = "Social", icon = [[Interface\Icons\INV_Misc_GroupLooking]], names = { "SocialsMicroButton", "QuickJoinToastButton", "GuildMicroButton" } },
 	{ id = "lfg", frame = "LFG", name = "LFG", icon = [[Interface\Icons\INV_Misc_GroupNeedMore]], names = { "LFDMicroButton", "LFGMicroButton" } },
-	{ id = "gamemenu", frame = "GameMenu", name = "Game Menu", icon = [[Interface\Icons\INV_Misc_Note_01]], names = { "ForeverGoGameMenu" } },
+	{ id = "gamemenu", frame = "GameMenu", name = translate("Game Menu"), icon = [[Interface\Icons\INV_Misc_Note_01]], names = { "ForeverGoGameMenu" } },
 }
 
 local bags = roundButton("ForeverywhereTouchBags", function() end, "SecureActionButtonTemplate")
@@ -661,21 +662,21 @@ api.bags = bags
 --   ForeverGo (the crest): no secure action; PostClick opens the settings hub (ns.Hub.Open, its last page).
 --   Quick Options: no secure action; PostClick tells the app through the beacon (ns.BeaconMenu).
 local EXTRAS = {
-	collections = { id = "collections", frame = "Collections", name = "Collections", icon = [[Interface\Icons\Ability_Mount_RidingHorse]], names = { "CollectionsMicroButton" } },
-	shop = { id = "shop", frame = "Shop", name = "Shop", icon = [[Interface\Icons\INV_Misc_Coin_02]], names = { "StoreMicroButton", "ShopMicroButton" } },
+	collections = { id = "collections", frame = "Collections", name = translate("Collections"), icon = [[Interface\Icons\Ability_Mount_RidingHorse]], names = { "CollectionsMicroButton" } },
+	shop = { id = "shop", frame = "Shop", name = translate("Shop"), icon = [[Interface\Icons\INV_Misc_Coin_02]], names = { "StoreMicroButton", "ShopMicroButton" } },
 	achievements = { id = "achievements", frame = "Achievements", name = "Achievements", icon = [[Interface\Icons\Achievement_General]], names = { "AchievementMicroButton" } },
-	guide = { id = "guide", frame = "Guide", name = "Adventure Guide", icon = [[Interface\Icons\INV_Misc_Book_11]], names = { "EJMicroButton" } },
+	guide = { id = "guide", frame = "Guide", name = translate("Adventure Guide"), icon = [[Interface\Icons\INV_Misc_Book_11]], names = { "EJMicroButton" } },
 }
 -- ForeverGo crest (from the launcher icon), 64x64 uncompressed 32-bit TGA.
 local CREST = [[Interface\AddOns\ForeverGo\Crest]]
 local FOREVERGO = { id = "forevergo", frame = "ForeverGo", name = "ForeverGo", icon = CREST, names = {} }
 -- The app's Quick Menu, over the game.
-local QUICK_OPTIONS = { id = "quickoptions", frame = "QuickOptions", name = "Quick Options", icon = [[Interface\AddOns\ForeverGo\Art\tab_quickoptions]], glyph = 0.12, names = {} }
+local QUICK_OPTIONS = { id = "quickoptions", frame = "QuickOptions", name = translate("Quick Options"), icon = [[Interface\AddOns\ForeverGo\Art\tab_quickoptions]], glyph = 0.12, names = {} }
 local specs = { forevergo = FOREVERGO, quickoptions = QUICK_OPTIONS }
 for id, spec in pairs(EXTRAS) do specs[id] = spec end
 local NO_BINDING = { forevergo = true, quickoptions = true, spellbook = true }
 for i = 1, #PANELS do specs[PANELS[i].id] = PANELS[i] end
-local LABELS = { map = "World Map", lfg = "Group Finder" }
+local LABELS = { map = translate("World Map"), lfg = translate("Group Finder") }
 -- dp. top = distance under the top safe edge, bottom = distance over the cog, label = room for the names left of the slot,
 -- slop = drag distance that turns a tap into a scroll, bar = scrollbar width, minThumb = its shortest thumb.
 local RAIL = {
@@ -694,7 +695,7 @@ gameMenu:SetAttribute("_onclick", [[
 	local menu = self:GetFrameRef("gamemenu")
 	if menu and not PlayerInCombat() then menu:Show(true) end
 ]])
-local function tellCombat() if InCombatLockdown() then ns.Print("Game Menu: press Back in combat.") end end
+local function tellCombat() if InCombatLockdown() then ns.Print(translate("Game Menu: press Back in combat.")) end end
 gameMenu:HookScript("PostClick", tellCombat)
 
 local railParent = CreateFrame("Frame", "ForeverywhereTouchMenuRailParent", ns.Secure, "SecureHandlerStateTemplate")
@@ -1036,7 +1037,7 @@ for _, event in ipairs({ "FWT_READY", "FWT_SCREEN", "PLAYER_ENTERING_WORLD" }) d
 -- logout, and moves its rect. Until the app has applied the stamp (Settings.lua keysStamp) the holder keeps the saved place.
 
 -- Use follows the actual main button through Beacon.lua. It has no separate Edit Mode position.
-local KEY_NAMES = { JUMP = "Jump", MIC = "Voice", STICK = "Movement stick", LATCH = "Shift, Ctrl, Alt", CHAT = "Chat" }
+local KEY_NAMES = { JUMP = translate("Jump"), MIC = translate("Voice"), STICK = translate("Movement stick"), LATCH = translate("Shift, Ctrl, Alt"), CHAT = translate("Chat") }
 local keyFrames = {}
 api.keyFrames = keyFrames
 
@@ -1165,7 +1166,7 @@ for _, entry in ipairs(type(appKeys) == "table" and appKeys or {}) do
 		key.def = ns.Element({
 			id = "key:" .. entry.key, name = name, frame = holder, icon = key.face, shape = key.face ~= nil, default = default, link = default.link,
 			minScale = tonumber(entry.minScale) or 0.7, maxScale = tonumber(entry.maxScale) or 1.2,
-			option = entry.key == "STICK" and { key = "stickLock", label = "Lock stick" } or nil,
+			option = entry.key == "STICK" and { key = "stickLock", label = translate("Lock stick") } or nil,
 			apply = function(place) applyKey(key, place) end, onSave = function(place) api.saveKey(entry.key, api.keyScreen(key, place)) end,
 		})
 		keyFrames[#keyFrames + 1] = key
@@ -1359,7 +1360,7 @@ end
 linkAdd("stance")
 ns.Element({
 	id = "stance", name = "Stances", frame = stanceRoot, shape = true, minScale = 0.6, maxScale = 1.4, link = "wheel", linkPoint = "BOTTOMRIGHT",
-	default = api.stanceDefault(), apply = applyStance, option = { place = "vertical", label = "Vertical layout" },
+	default = api.stanceDefault(), apply = applyStance, option = { place = "vertical", label = translate("Vertical layout") },
 })
 
 for _, event in ipairs({ "UPDATE_SHAPESHIFT_FORMS", "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED" }) do ns.Listen(event, function() ns.Fire("FWT_LAYOUT", "stance") end) end
