@@ -47,6 +47,9 @@ import app.gamenative.wow.install.GameTransfer
 import app.gamenative.wow.install.GameTransferController
 import app.gamenative.wow.install.InstallProgress
 import app.gamenative.wow.install.InstallRequest
+import app.gamenative.wow.install.InsufficientSpaceException
+import app.gamenative.wow.install.MissingOnCdnException
+import app.gamenative.wow.install.needsClientSync
 import app.gamenative.wow.install.TransferState
 import app.gamenative.wow.install.installError
 import app.gamenative.wow.product.DeviceClock
@@ -445,33 +448,18 @@ class LauncherController(
                     launchPreparationLock.withLock {
                         val branch = app.gamenative.wow.product.BuildInfo.read(gameRoot)?.active(product)?.get("Branch")
                         val region = GameRegions.effective(branch).code
-                        if (product == WowProduct.FOREVER && (region == "cn" || branch.equals("cn", true))) {
-                            val arch = "arm64"
-                            val exe = product.armExe
-                            fun verified(): Boolean {
-                                val row = app.gamenative.wow.product.BuildInfo.read(gameRoot)?.active(product) ?: return false
-                                if (!row["Branch"].equals(region, true) || !row["Tags"].orEmpty().contains("Windows $arch")) return false
-                                if (region != "cn") return true
-                                val file = File(gameRoot, product.flavorDir).listFiles()?.firstOrNull { it.name.equals(exe, true) } ?: return false
-                                val marker = File(gameRoot, ".fg-cn-client")
-                                if (!marker.isFile || marker.length() > 256) return false
-                                val digest = app.gamenative.wow.tact.md5Hex(file) ?: return false
-                                return marker.readText() == listOf(arch, row["Build Key"], digest).joinToString("|")
-                            }
-                            if (!verified()) {
-                                val req = InstallRequest(gameRoot, product, installLocale(gameRoot, product), region = region, arch = arch)
-                                GameInstaller().run(req) { progress ->
-                                    preparationJob.ensureActive()
-                                    scope.launch(Dispatchers.Main) {
-                                        if (preparationJob.isActive) {
-                                            val label = "Syncing ARM64 client ($region)"
-                                            statusText = label
-                                            onPreparation(label, progress.fraction ?: -1f)
-                                        }
+                        if (needsClientSync(gameRoot, product, region)) {
+                            val label = context.getString(R.string.fw_syncing_client)
+                            GameInstaller().run(InstallRequest(gameRoot, product, installLocale(gameRoot, product), region = region)) { progress ->
+                                preparationJob.ensureActive()
+                                scope.launch(Dispatchers.Main) {
+                                    if (preparationJob.isActive) {
+                                        statusText = label
+                                        onPreparation(label, progress.fraction ?: -1f)
                                     }
                                 }
                             }
-                            check(verified()) { "ARM64 client verification failed" }
+                            check(!needsClientSync(gameRoot, product, region)) { context.getString(R.string.fw_client_check_failed) }
                         }
                         val id = prepareLaunch(context, gameRoot, product, gpu, screenSize) { message, fraction ->
                             preparationJob.ensureActive()
@@ -497,7 +485,7 @@ class LauncherController(
                 needsStoragePermission = true
             } catch (e: Exception) {
                 Timber.e(e, "Error launching WoW Forever")
-                errorMessage = e.message ?: context.getString(R.string.fw_launch_failed)
+                errorMessage = if (e is InsufficientSpaceException || e is MissingOnCdnException) context.installError(e) else e.message ?: context.getString(R.string.fw_launch_failed)
                 statusText = context.getString(R.string.fw_launch_failed)
                 isLaunching = false
             } finally {

@@ -205,6 +205,8 @@ class GameInstaller(
         if (!req.root.canWrite()) throw IOException("Can't write to ${req.root}")
         val stateFile = File(req.root, STATE_FILE)
         val done = readState(stateFile).toMutableSet()
+        val marker = File(req.root, CHINA_MARKER)
+        val china = req.product == WowProduct.FOREVER && (req.region.equals("cn", true) || needsClientSync(req.root, req.product, req.region))
         val archives = ArchiveSource(p, req.root)
         var doneBytes = 0L
         var fetched = 0L
@@ -232,7 +234,7 @@ class GameInstaller(
                     itemFetched = 0
                     onProgress(InstallProgress(InstallProgress.Phase.DOWNLOADING, doneBytes, p.totalBytes, item.dest, fetched))
                     try {
-                        fetch(p.cdn, item, dest, archives)
+                        fetch(p.cdn, item, dest, archives) { if (china && item.ckey != null) marker.writeText("mixed") }
                     } catch (e: MissingOnCdnException) {
                         if (!item.optional) throw e
                     }
@@ -255,8 +257,8 @@ class GameInstaller(
             val exe = if (req.arch == "arm64") req.product.armExe else req.product.x64Exe
             val entry = p.items.single { it.dest.equals(req.product.flavorDir + "/" + exe, true) }
             if (md5Hex(File(req.root, entry.dest)) != entry.ckey) throw IOException("CN executable checksum mismatch")
-            File(req.root, ".fg-cn-client").writeText(listOf(req.arch, p.buildConfig, entry.ckey).joinToString("|"))
-        }
+            marker.writeText(listOf(req.arch, p.buildConfig, entry.ckey).joinToString("|"))
+        } else if (china) marker.delete()
         stateFile.delete()
         onProgress(InstallProgress(InstallProgress.Phase.DONE, doneBytes, p.totalBytes, null, fetched))
     }
@@ -268,7 +270,7 @@ class GameInstaller(
         else -> dest.length() > 0
     }
 
-    private fun fetch(cdn: Cdn, item: PlanItem, dest: File, archives: ArchiveSource) {
+    private fun fetch(cdn: Cdn, item: PlanItem, dest: File, archives: ArchiveSource, beforeReplace: () -> Unit) {
         dest.parentFile?.mkdirs()
         val temp = File(dest.parentFile, "${dest.name}.download")
         if (item.ckey == null) {
@@ -286,6 +288,7 @@ class GameInstaller(
                 throw IOException("Checksum mismatch for ${item.dest}")
             }
         }
+        beforeReplace()
         replaceVerified(temp, dest)
     }
 
@@ -362,12 +365,13 @@ class GameInstaller(
         val oldTags = row?.get("Tags")?.takeIf { it.isNotBlank() }
         val regionMoved = req.region.isNotBlank() && !branch.equals(req.region, ignoreCase = true)
         val localeMoved = oldTags != null && localeTags(oldTags, req.locale) != oldTags
-        // Update the platform tag even for same-version architecture switches.
-        val platformMoved = oldTags != null && platformTags(oldTags, req.arch) != oldTags
+        // Only for China, whose client is checked by this tag: elsewhere a copy shared with a PC keeps the PC's.
+        val china = req.region.equals("cn", ignoreCase = true) || branch.equals("cn", ignoreCase = true)
+        val platformMoved = china && oldTags != null && platformTags(oldTags, req.arch) != oldTags
         if (!regionMoved && !localeMoved && !platformMoved) return emptyMap()
         val tags = oldTags?.let { old ->
             val moved = if (regionMoved) regionTags(old, req.region) else old
-            localeTags(platformTags(moved, req.arch), req.locale)
+            localeTags(if (platformMoved) platformTags(moved, req.arch) else moved, req.locale)
         } ?: tags(req)
         return buildMap {
             if (regionMoved) put("Branch", req.region)
@@ -392,7 +396,7 @@ class GameInstaller(
     private fun writeState(file: File, done: Set<String>) {
         val temp = File(file.parentFile, "${file.name}.tmp")
         temp.writeText(json.encodeToString(done.toList()))
-        replaceVerified(temp, file)
+        temp.renameTo(file)
     }
 
     companion object {
@@ -433,6 +437,23 @@ class GameInstaller(
 
         fun configPath(key: String) = "Data/config/${key.substring(0, 2)}/${key.substring(2, 4)}/$key"
     }
+}
+
+private const val CHINA_MARKER = ".fg-cn-client"
+
+/**
+ * China has a client of its own under the same file names as the one all other regions share. True when [root] doesn't
+ * hold the whole client for [region]; [CHINA_MARKER] names the China client that is complete here, or says files are mixed.
+ */
+internal fun needsClientSync(root: File, product: WowProduct, region: String): Boolean {
+    if (product != WowProduct.FOREVER) return false
+    val marker = File(root, CHINA_MARKER)
+    val row = BuildInfo.read(root)?.active(product)
+    val installedChina = row?.get("Branch").equals("cn", ignoreCase = true)
+    if (!region.equals("cn", ignoreCase = true)) return installedChina || marker.isFile
+    if (!installedChina || "Windows arm64" !in row?.get("Tags").orEmpty() || !marker.isFile || marker.length() > 256) return true
+    val exe = File(root, product.flavorDir).listFiles()?.firstOrNull { it.name.equals(product.armExe, ignoreCase = true) } ?: return true
+    return marker.readText() != listOf("arm64", row?.get("Build Key"), md5Hex(exe)).joinToString("|")
 }
 
 /**
