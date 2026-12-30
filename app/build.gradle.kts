@@ -80,12 +80,12 @@ android {
         // Package of the renamed app allowed to import these settings. -Pdev installs beside it.
         val newPackage = if (dev) "app.forevergo.dev" else "app.forevergo"
         buildConfigField("String", "NEW_PACKAGE", "\"${javaString(newPackage)}\"")
-        manifestPlaceholders["appLabel"] = if (dev) "ForeverGo CN test" else "@string/app_name"
+        manifestPlaceholders["appLabel"] = if (dev) "ForeverGo (CN)" else "@string/app_name"
         if (dev) {
             applicationIdSuffix = ".dev"
-            versionCode = 267
+            versionCode = 268
             versionName = "0.0.1-beta.6"
-            versionNameSuffix = "-cn-test-dev"
+            versionNameSuffix = "-cn-dev"
         }
         val iconValue = if (dev) "@mipmap/ic_launcher_dev" else "@mipmap/ic_launcher"
         val iconRoundValue = if (dev) "@mipmap/ic_launcher_dev" else "@mipmap/ic_launcher_round"
